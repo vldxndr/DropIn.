@@ -1,0 +1,138 @@
+{
+  "realm": "dropin",
+  "displayName": "DropIn.",
+  "enabled": true,
+  "registrationAllowed": true,
+  "loginWithEmailAllowed": true,
+  "sslRequired": "none",
+  "accessTokenLifespan": 900,
+  "roles": {
+    "realm": [
+      {
+        "name": "skier",
+        "description": "Vizitator / Schior - vede statiuni, meteo, partii; isi gestioneaza favoritele"
+      },
+      {
+        "name": "dispatcher",
+        "description": "Admin statiune / Dispecer - actualizeaza partii, instalatii, meteo"
+      },
+      {
+        "name": "admin",
+        "description": "Administrator platforma - vede toti utilizatorii"
+      },
+      {
+        "name": "sensor",
+        "description": "Rol tehnic pentru senzorii de turnicheti (client_credentials)"
+      }
+    ]
+  },
+  "defaultRole": {
+    "name": "default-roles-dropin",
+    "composite": true,
+    "composites": {
+      "realm": [
+        "offline_access",
+        "uma_authorization",
+        "skier"
+      ]
+    }
+  },
+  "clients": [
+    {
+      "clientId": "dropin-app",
+      "name": "DropIn. aplicatie (frontend / Postman)",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": [
+        "http://localhost/*",
+        "http://localhost:3000/*",
+        "https://oauth.pstmn.io/v1/callback"
+      ],
+      "webOrigins": [
+        "+"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      }
+    },
+    {
+      "clientId": "turnstile-sensor",
+      "name": "Senzori turnicheti",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${SENSOR_CLIENT_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false
+    }
+  ],
+  "users": [
+    {
+      "username": "skier1",
+      "email": "skier1@dropin.local",
+      "firstName": "Ana",
+      "lastName": "Schioarea",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "skier1",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-dropin"
+      ]
+    },
+    {
+      "username": "dispatcher1",
+      "email": "dispatcher1@dropin.local",
+      "firstName": "Dan",
+      "lastName": "Dispecerul",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dispatcher1",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-dropin",
+        "dispatcher"
+      ]
+    },
+    {
+      "username": "admin1",
+      "email": "admin1@dropin.local",
+      "firstName": "Alex",
+      "lastName": "Adminul",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin1",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-dropin",
+        "admin"
+      ]
+    },
+    {
+      "username": "service-account-turnstile-sensor",
+      "enabled": true,
+      "serviceAccountClientId": "turnstile-sensor",
+      "realmRoles": [
+        "sensor"
+      ]
+    }
+  ]
+}

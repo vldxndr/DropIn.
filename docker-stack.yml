@@ -1,0 +1,237 @@
+# DropIn. - Stack Docker Swarm (Milestone 2)
+#
+# Deploy:  ./scripts/deploy.sh      (construieste imaginile, genereaza secretele, face stack deploy)
+#
+# Componente (7):
+#   open-source: gateway (Nginx), keycloak, keycloak-db (Postgres), app-db (Postgres), adminer
+#   proprii:     slope-service (FastAPI, REPLICAT x3), turnstile-simulator (replicat x2)
+#
+# Retele (fiecare serviciu vede DOAR serviciile cu care comunica):
+#   edge-net         gateway <-> turnstile-simulator
+#   api-net          gateway <-> slope-service
+#   auth-net         gateway <-> keycloak, slope-service -> keycloak (JWKS)
+#   keycloak-db-net  keycloak <-> keycloak-db            (internal)
+#   app-db-net       slope-service, adminer <-> app-db   (internal)
+
+services:
+  gateway:
+    image: nginx:1.27-alpine
+    ports:
+      - "80:80"
+    environment:
+      SLOPE_SERVICE_HOST: slope-service
+      SLOPE_SERVICE_PORT: "8000"
+      KEYCLOAK_HOST: keycloak
+      KEYCLOAK_PORT: "8080"
+    configs:
+      - source: nginx_conf
+        target: /etc/nginx/templates/default.conf.template
+    networks:
+      - edge-net
+      - api-net
+      - auth-net
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/gateway-health"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: any
+        delay: 5s
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    entrypoint: ["/bin/bash", "/opt/dropin/entrypoint.sh"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL_HOST: keycloak-db
+      KC_DB_URL_DATABASE: keycloak
+      KC_DB_USERNAME: keycloak
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_HTTP_ENABLED: "true"
+      KC_HTTP_RELATIVE_PATH: /auth
+      # URL-ul public (prin gateway). Toate token-urile vor avea iss=http://localhost/auth/realms/dropin
+      # indiferent daca sunt cerute din browser sau din reteaua interna (simulator).
+      KC_HOSTNAME: http://localhost/auth
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+    configs:
+      - source: keycloak_entrypoint
+        target: /opt/dropin/entrypoint.sh
+        mode: 0555
+      - source: keycloak_realm
+        target: /opt/keycloak/data/import/dropin-realm.json
+    secrets:
+      - keycloak_db_password
+      - keycloak_admin_password
+      - sensor_client_secret
+    networks:
+      - auth-net
+      - keycloak-db-net
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /auth/health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 90s
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+      resources:
+        limits:
+          memory: 1024M
+
+  keycloak-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD_FILE: /run/secrets/keycloak_db_password
+    secrets:
+      - keycloak_db_password
+    volumes:
+      - keycloak-db-data:/var/lib/postgresql/data
+    networks:
+      - keycloak-db-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  slope-service:
+    image: dropin/slope-service:0.2
+    environment:
+      DB_HOST: app-db
+      DB_PORT: "5432"
+      DB_NAME: dropin
+      DB_USER: dropin
+      DB_PASSWORD_FILE: /run/secrets/app_db_password
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8080/auth
+      KEYCLOAK_REALM: dropin
+      KEYCLOAK_ISSUER: http://localhost/auth/realms/dropin
+      SEED_DEMO_DATA: "true"
+    secrets:
+      - app_db_password
+    networks:
+      - api-net
+      - auth-net
+      - app-db-net
+    deploy:
+      replicas: 3
+      update_config:
+        parallelism: 1
+        delay: 5s
+        order: start-first
+        failure_action: rollback
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+      resources:
+        limits:
+          memory: 256M
+
+  app-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: dropin
+      POSTGRES_USER: dropin
+      POSTGRES_PASSWORD_FILE: /run/secrets/app_db_password
+    secrets:
+      - app_db_password
+    volumes:
+      - app-db-data:/var/lib/postgresql/data
+    networks:
+      - app-db-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dropin -d dropin"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  adminer:
+    image: adminer:4.8.1
+    ports:
+      - "8081:8080"
+    environment:
+      ADMINER_DEFAULT_SERVER: app-db
+    networks:
+      - app-db-net
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  turnstile-simulator:
+    image: dropin/turnstile-simulator:0.2
+    environment:
+      API_URL: http://gateway/api/v1
+      TOKEN_URL: http://gateway/auth/realms/dropin/protocol/openid-connect/token
+      CLIENT_ID: turnstile-sensor
+      CLIENT_SECRET_FILE: /run/secrets/sensor_client_secret
+      INTERVAL_SECONDS: "4"
+      DUPLICATE_RATE: "0.15"
+      RESORT_IDS: "1,2,3,4"
+    secrets:
+      - sensor_client_secret
+    networks:
+      - edge-net
+    deploy:
+      replicas: 2
+      restart_policy:
+        condition: any
+        delay: 10s
+
+networks:
+  edge-net:
+    driver: overlay
+  api-net:
+    driver: overlay
+  auth-net:
+    driver: overlay
+  keycloak-db-net:
+    driver: overlay
+    internal: true
+  app-db-net:
+    driver: overlay
+    internal: true
+
+volumes:
+  app-db-data:
+  keycloak-db-data:
+
+# Config-urile Swarm sunt imutabile; deploy.sh pune un hash al continutului in nume,
+# astfel incat o modificare a fisierului creeaza automat un config nou.
+configs:
+  nginx_conf:
+    name: dropin_nginx_conf_${NGINX_CONF_HASH:-dev}
+    file: ./gateway/nginx.conf
+  keycloak_realm:
+    name: dropin_keycloak_realm_${REALM_HASH:-dev}
+    file: ./keycloak/dropin-realm.json
+  keycloak_entrypoint:
+    name: dropin_keycloak_entrypoint_${KC_ENTRYPOINT_HASH:-dev}
+    file: ./keycloak/entrypoint.sh
+
+secrets:
+  app_db_password:
+    file: ./secrets/app_db_password.txt
+  keycloak_db_password:
+    file: ./secrets/keycloak_db_password.txt
+  keycloak_admin_password:
+    file: ./secrets/keycloak_admin_password.txt
+  sensor_client_secret:
+    file: ./secrets/sensor_client_secret.txt

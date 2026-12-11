@@ -1,55 +1,29 @@
-import logging
 import socket
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, Request
-from sqlalchemy import text
-from sqlalchemy.orm import Session
+from fastapi import FastAPI
 
-from .config import get_settings
-from .db import get_db, init_schema, wait_for_db
+from .db import init_db, wait_for_db
 from .routers import resorts, users
-from .seed import seed_demo_data
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [%(name)s] %(message)s")
-
-INSTANCE = socket.gethostname()  # container id, shows which replica answered
-API_PREFIX = "/api/v1"
+HOSTNAME = socket.gethostname()
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
-    settings = get_settings()
+async def lifespan(app):
     wait_for_db()
-    init_schema(seed_demo_data if settings.seed_demo_data else None)
+    init_db()
     yield
 
 
-def create_app(run_lifespan: bool = True) -> FastAPI:
-    app = FastAPI(
-        title="DropIn. - Slope & Lift Service",
-        version="0.2.0",
-        description="Is the slope open? Is the lift running? How much snow? How crowded? This API knows.",
-        docs_url="/api/docs",
-        openapi_url="/api/openapi.json",
-        lifespan=lifespan if run_lifespan else None,
-    )
-
-    @app.middleware("http")
-    async def add_instance_header(request: Request, call_next):
-        response = await call_next(request)
-        response.headers["X-Served-By"] = INSTANCE
-        return response
-
-    app.include_router(resorts.router, prefix=API_PREFIX)
-    app.include_router(users.router, prefix=API_PREFIX)
-
-    @app.get("/api/health", tags=["health"])
-    def health(db: Session = Depends(get_db)):
-        db.execute(text("SELECT 1"))
-        return {"status": "ok", "instance": INSTANCE}
-
-    return app
+app = FastAPI(title="DropIn", docs_url="/api/docs", openapi_url="/api/openapi.json", lifespan=lifespan)
+app.include_router(resorts.router, prefix="/api/v1")
+app.include_router(users.router, prefix="/api/v1")
 
 
-app = create_app()
+# shows which replica answered
+@app.middleware("http")
+async def served_by(request, call_next):
+    response = await call_next(request)
+    response.headers["X-Served-By"] = HOSTNAME
+    return response

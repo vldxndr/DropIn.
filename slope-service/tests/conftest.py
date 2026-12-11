@@ -2,18 +2,18 @@ import os
 import time
 import uuid
 
-os.environ["DATABASE_URL"] = "sqlite://"
+os.environ["DATABASE_URL"] = "sqlite:////tmp/dropin-test.db"
 os.environ["KEYCLOAK_ISSUER"] = "http://test/auth/realms/dropin"
 
-import jwt  # noqa: E402
-import pytest  # noqa: E402
-from cryptography.hazmat.primitives.asymmetric import rsa  # noqa: E402
-from fastapi.testclient import TestClient  # noqa: E402
+import jwt
+import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi.testclient import TestClient
 
-from app.auth import TokenVerifier, get_token_verifier  # noqa: E402
-from app.db import Base, engine  # noqa: E402
-from app.main import create_app  # noqa: E402
-from app.seed import seed_demo_data  # noqa: E402
+from app.auth import TokenVerifier, get_token_verifier
+from app.db import Base, engine
+from app.main import app
+from app.seed import seed_demo_data
 
 ISSUER = os.environ["KEYCLOAK_ISSUER"]
 PRIVATE_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -35,10 +35,9 @@ def client():
     with engine.begin() as conn:
         Base.metadata.create_all(conn)
         seed_demo_data(conn)
-    app = create_app(run_lifespan=False)
     app.dependency_overrides[get_token_verifier] = KeycloakStub
-    with TestClient(app) as c:
-        yield c
+    # no "with" so the startup code (wait for postgres) doesn't run
+    return TestClient(app)
 
 
 def make_token(roles=("skier",), sub=None, username="skier1", email=None, issuer=ISSUER, expires_in=300,

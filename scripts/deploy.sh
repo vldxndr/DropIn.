@@ -1,5 +1,4 @@
-#!/usr/bin/env bash
-set -e
+#!/bin/bash
 cd "$(dirname "$0")/.."
 
 # turn on swarm if needed

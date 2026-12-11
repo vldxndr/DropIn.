@@ -1,37 +1,20 @@
-import logging
 import time
 
 from sqlalchemy import create_engine, text
-from sqlalchemy.engine import Engine
-from sqlalchemy.orm import DeclarativeBase, sessionmaker
+from sqlalchemy.orm import declarative_base, sessionmaker
 
-from .config import get_settings
+from . import config
 
-log = logging.getLogger(__name__)
+if config.DATABASE_URL.startswith("sqlite"):
+    engine = create_engine(config.DATABASE_URL, connect_args={"check_same_thread": False})
+else:
+    engine = create_engine(config.DATABASE_URL, pool_pre_ping=True)
 
-# any number works, all replicas just need the same one
-SCHEMA_INIT_LOCK_ID = 424242
-
-
-class Base(DeclarativeBase):
-    pass
-
-
-def make_engine(url: str) -> Engine:
-    if url.startswith("sqlite"):
-        from sqlalchemy.pool import StaticPool
-
-        return create_engine(url, connect_args={"check_same_thread": False}, poolclass=StaticPool)
-    # pool_pre_ping drops dead connections after a db restart
-    return create_engine(url, pool_pre_ping=True, pool_size=5, max_overflow=10)
-
-
-engine = make_engine(get_settings().database_url)
-SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
+Base = declarative_base()
 
 
 def get_db():
-    # one db session per request, closed at the end
     db = SessionLocal()
     try:
         yield db
@@ -39,26 +22,25 @@ def get_db():
         db.close()
 
 
-def wait_for_db(max_attempts: int = 30, delay: float = 2.0) -> None:
-    # swarm can't wait for a healthy db, so we keep trying
-    for attempt in range(1, max_attempts + 1):
+def wait_for_db():
+    # swarm starts everything at once, so the db might not be ready yet
+    for i in range(30):
         try:
             with engine.connect() as conn:
                 conn.execute(text("SELECT 1"))
             return
-        except Exception as exc:  # noqa: BLE001
-            log.warning("DB not up yet (try %d/%d): %s", attempt, max_attempts, exc)
-            time.sleep(delay)
-    raise RuntimeError("Gave up waiting for the database")
+        except Exception as e:
+            print("waiting for db:", e, flush=True)
+            time.sleep(2)
+    raise RuntimeError("database not available")
 
 
-def init_schema(seed_fn=None) -> None:
-    # advisory lock so only one replica creates the tables and seed data
-    is_postgres = engine.dialect.name == "postgresql"
+def init_db():
+    from . import models
+    from .seed import seed_demo_data
+
     with engine.begin() as conn:
-        if is_postgres:
-            conn.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": SCHEMA_INIT_LOCK_ID})
+        # the 3 replicas start at the same time, the lock makes them create the tables one by one
+        conn.execute(text("SELECT pg_advisory_xact_lock(1)"))
         Base.metadata.create_all(bind=conn)
-        if seed_fn is not None:
-            seed_fn(conn)
-    # the lock is released on commit
+        seed_demo_data(conn)

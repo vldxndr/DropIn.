@@ -12,542 +12,562 @@
 	],
 	"item": [
 		{
-			"name": "login skier1",
-			"event": [
+			"name": "Auth",
+			"item": [
 				{
-					"listen": "test",
-					"script": {
-						"type": "text/javascript",
-						"exec": [
-							"pm.test('status 200', () => pm.response.to.have.status(200));",
-							"pm.collectionVariables.set('skier_token', pm.response.json().access_token);"
-						]
+					"name": "login skier1",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('status 200', () => pm.response.to.have.status(200));",
+									"pm.collectionVariables.set('skier_token', pm.response.json().access_token);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/auth/realms/dropin/protocol/openid-connect/token",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"auth",
+								"realms",
+								"dropin",
+								"protocol",
+								"openid-connect",
+								"token"
+							]
+						},
+						"auth": {
+							"type": "noauth"
+						},
+						"body": {
+							"mode": "urlencoded",
+							"urlencoded": [
+								{
+									"key": "grant_type",
+									"value": "password"
+								},
+								{
+									"key": "client_id",
+									"value": "dropin-app"
+								},
+								{
+									"key": "username",
+									"value": "skier1"
+								},
+								{
+									"key": "password",
+									"value": "skier1"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "login dispatcher1",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('status 200', () => pm.response.to.have.status(200));",
+									"pm.collectionVariables.set('dispatcher_token', pm.response.json().access_token);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/auth/realms/dropin/protocol/openid-connect/token",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"auth",
+								"realms",
+								"dropin",
+								"protocol",
+								"openid-connect",
+								"token"
+							]
+						},
+						"auth": {
+							"type": "noauth"
+						},
+						"body": {
+							"mode": "urlencoded",
+							"urlencoded": [
+								{
+									"key": "grant_type",
+									"value": "password"
+								},
+								{
+									"key": "client_id",
+									"value": "dropin-app"
+								},
+								{
+									"key": "username",
+									"value": "dispatcher1"
+								},
+								{
+									"key": "password",
+									"value": "dispatcher1"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "no token",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('status 401', () => pm.response.to.have.status(401));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/users/me",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"users",
+								"me"
+							]
+						},
+						"auth": {
+							"type": "noauth"
+						}
 					}
 				}
-			],
-			"request": {
-				"method": "POST",
-				"header": [],
-				"url": {
-					"raw": "{{base_url}}/auth/realms/dropin/protocol/openid-connect/token",
-					"host": [
-						"{{base_url}}"
-					],
-					"path": [
-						"auth",
-						"realms",
-						"dropin",
-						"protocol",
-						"openid-connect",
-						"token"
-					]
-				},
-				"auth": {
-					"type": "noauth"
-				},
-				"body": {
-					"mode": "urlencoded",
-					"urlencoded": [
+			]
+		},
+		{
+			"name": "Profile",
+			"item": [
+				{
+					"name": "my profile",
+					"event": [
 						{
-							"key": "grant_type",
-							"value": "password"
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('status 200', () => pm.response.to.have.status(200));",
+									"pm.test('role is skier', () => pm.expect(pm.response.json().role).to.eql('skier'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/users/me",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"users",
+								"me"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{skier_token}}",
+									"type": "string"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "skier can't list users",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('status 403', () => pm.response.to.have.status(403));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/users",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"users"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{skier_token}}",
+									"type": "string"
+								}
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Resorts",
+			"item": [
+				{
+					"name": "resorts",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('status 200', () => pm.response.to.have.status(200));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/resorts",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"resorts"
+							]
+						},
+						"auth": {
+							"type": "noauth"
+						}
+					}
+				},
+				{
+					"name": "weather",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('status 200', () => pm.response.to.have.status(200));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/resorts/1/weather",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"resorts",
+								"1",
+								"weather"
+							]
+						},
+						"auth": {
+							"type": "noauth"
+						}
+					}
+				},
+				{
+					"name": "read slope version",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const s = pm.response.json().slopes.find(x => x.id === 4);",
+									"pm.collectionVariables.set('slope_version', s.version);",
+									"pm.collectionVariables.set('slope_open', !s.is_open);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/resorts/1",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"resorts",
+								"1"
+							]
+						},
+						"auth": {
+							"type": "noauth"
+						}
+					}
+				},
+				{
+					"name": "update slope",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('status 200', () => pm.response.to.have.status(200));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/resorts/1/status",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"resorts",
+								"1",
+								"status"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{dispatcher_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"slopes\": [{\"id\": 4, \"is_open\": {{slope_open}}, \"expected_version\": {{slope_version}}}]\n}"
+						}
+					}
+				},
+				{
+					"name": "update slope again (old version)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('status 409', () => pm.response.to.have.status(409));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/resorts/1/status",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"resorts",
+								"1",
+								"status"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{dispatcher_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"slopes\": [{\"id\": 4, \"is_open\": {{slope_open}}, \"expected_version\": {{slope_version}}}]\n}"
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Occupancy",
+			"item": [
+				{
+					"name": "turnstile event",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('status 201', () => pm.response.to.have.status(201));"
+								]
+							}
 						},
 						{
-							"key": "client_id",
-							"value": "dropin-app"
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.collectionVariables.set('event_id', 'postman-' + pm.variables.replaceIn('{{$guid}}'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/resorts/2/occupancy",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"resorts",
+								"2",
+								"occupancy"
+							]
 						},
-						{
-							"key": "username",
-							"value": "skier1"
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{dispatcher_token}}",
+									"type": "string"
+								}
+							]
 						},
-						{
-							"key": "password",
-							"value": "skier1"
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"event_id\": \"{{event_id}}\",\n  \"turnstile_id\": \"POSTMAN-T1\",\n  \"direction\": \"in\",\n  \"count\": 3\n}"
 						}
-					]
-				}
-			}
-		},
-		{
-			"name": "login dispatcher1",
-			"event": [
-				{
-					"listen": "test",
-					"script": {
-						"type": "text/javascript",
-						"exec": [
-							"pm.test('status 200', () => pm.response.to.have.status(200));",
-							"pm.collectionVariables.set('dispatcher_token', pm.response.json().access_token);"
-						]
 					}
-				}
-			],
-			"request": {
-				"method": "POST",
-				"header": [],
-				"url": {
-					"raw": "{{base_url}}/auth/realms/dropin/protocol/openid-connect/token",
-					"host": [
-						"{{base_url}}"
-					],
-					"path": [
-						"auth",
-						"realms",
-						"dropin",
-						"protocol",
-						"openid-connect",
-						"token"
-					]
 				},
-				"auth": {
-					"type": "noauth"
-				},
-				"body": {
-					"mode": "urlencoded",
-					"urlencoded": [
+				{
+					"name": "same event again",
+					"event": [
 						{
-							"key": "grant_type",
-							"value": "password"
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('status 200', () => pm.response.to.have.status(200));",
+									"pm.test('is duplicate', () => pm.expect(pm.response.json().duplicate).to.be.true);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/resorts/2/occupancy",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"resorts",
+								"2",
+								"occupancy"
+							]
 						},
-						{
-							"key": "client_id",
-							"value": "dropin-app"
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{dispatcher_token}}",
+									"type": "string"
+								}
+							]
 						},
-						{
-							"key": "username",
-							"value": "dispatcher1"
-						},
-						{
-							"key": "password",
-							"value": "dispatcher1"
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"event_id\": \"{{event_id}}\",\n  \"turnstile_id\": \"POSTMAN-T1\",\n  \"direction\": \"in\",\n  \"count\": 3\n}"
 						}
-					]
-				}
-			}
-		},
-		{
-			"name": "no token",
-			"event": [
-				{
-					"listen": "test",
-					"script": {
-						"type": "text/javascript",
-						"exec": [
-							"pm.test('status 401', () => pm.response.to.have.status(401));"
-						]
 					}
 				}
-			],
-			"request": {
-				"method": "GET",
-				"header": [],
-				"url": {
-					"raw": "{{base_url}}/api/v1/users/me",
-					"host": [
-						"{{base_url}}"
-					],
-					"path": [
-						"api",
-						"v1",
-						"users",
-						"me"
-					]
-				},
-				"auth": {
-					"type": "noauth"
-				}
-			}
-		},
-		{
-			"name": "my profile",
-			"event": [
-				{
-					"listen": "test",
-					"script": {
-						"type": "text/javascript",
-						"exec": [
-							"pm.test('status 200', () => pm.response.to.have.status(200));",
-							"pm.test('role is skier', () => pm.expect(pm.response.json().role).to.eql('skier'));"
-						]
-					}
-				}
-			],
-			"request": {
-				"method": "GET",
-				"header": [],
-				"url": {
-					"raw": "{{base_url}}/api/v1/users/me",
-					"host": [
-						"{{base_url}}"
-					],
-					"path": [
-						"api",
-						"v1",
-						"users",
-						"me"
-					]
-				},
-				"auth": {
-					"type": "bearer",
-					"bearer": [
-						{
-							"key": "token",
-							"value": "{{skier_token}}",
-							"type": "string"
-						}
-					]
-				}
-			}
-		},
-		{
-			"name": "skier can't list users",
-			"event": [
-				{
-					"listen": "test",
-					"script": {
-						"type": "text/javascript",
-						"exec": [
-							"pm.test('status 403', () => pm.response.to.have.status(403));"
-						]
-					}
-				}
-			],
-			"request": {
-				"method": "GET",
-				"header": [],
-				"url": {
-					"raw": "{{base_url}}/api/v1/users",
-					"host": [
-						"{{base_url}}"
-					],
-					"path": [
-						"api",
-						"v1",
-						"users"
-					]
-				},
-				"auth": {
-					"type": "bearer",
-					"bearer": [
-						{
-							"key": "token",
-							"value": "{{skier_token}}",
-							"type": "string"
-						}
-					]
-				}
-			}
-		},
-		{
-			"name": "resorts",
-			"event": [
-				{
-					"listen": "test",
-					"script": {
-						"type": "text/javascript",
-						"exec": [
-							"pm.test('status 200', () => pm.response.to.have.status(200));"
-						]
-					}
-				}
-			],
-			"request": {
-				"method": "GET",
-				"header": [],
-				"url": {
-					"raw": "{{base_url}}/api/v1/resorts",
-					"host": [
-						"{{base_url}}"
-					],
-					"path": [
-						"api",
-						"v1",
-						"resorts"
-					]
-				},
-				"auth": {
-					"type": "noauth"
-				}
-			}
-		},
-		{
-			"name": "weather",
-			"event": [
-				{
-					"listen": "test",
-					"script": {
-						"type": "text/javascript",
-						"exec": [
-							"pm.test('status 200', () => pm.response.to.have.status(200));"
-						]
-					}
-				}
-			],
-			"request": {
-				"method": "GET",
-				"header": [],
-				"url": {
-					"raw": "{{base_url}}/api/v1/resorts/1/weather",
-					"host": [
-						"{{base_url}}"
-					],
-					"path": [
-						"api",
-						"v1",
-						"resorts",
-						"1",
-						"weather"
-					]
-				},
-				"auth": {
-					"type": "noauth"
-				}
-			}
-		},
-		{
-			"name": "read slope version",
-			"event": [
-				{
-					"listen": "test",
-					"script": {
-						"type": "text/javascript",
-						"exec": [
-							"const s = pm.response.json().slopes.find(x => x.id === 4);",
-							"pm.collectionVariables.set('slope_version', s.version);",
-							"pm.collectionVariables.set('slope_open', !s.is_open);"
-						]
-					}
-				}
-			],
-			"request": {
-				"method": "GET",
-				"header": [],
-				"url": {
-					"raw": "{{base_url}}/api/v1/resorts/1",
-					"host": [
-						"{{base_url}}"
-					],
-					"path": [
-						"api",
-						"v1",
-						"resorts",
-						"1"
-					]
-				},
-				"auth": {
-					"type": "noauth"
-				}
-			}
-		},
-		{
-			"name": "update slope",
-			"event": [
-				{
-					"listen": "test",
-					"script": {
-						"type": "text/javascript",
-						"exec": [
-							"pm.test('status 200', () => pm.response.to.have.status(200));"
-						]
-					}
-				}
-			],
-			"request": {
-				"method": "POST",
-				"header": [
-					{
-						"key": "Content-Type",
-						"value": "application/json"
-					}
-				],
-				"url": {
-					"raw": "{{base_url}}/api/v1/resorts/1/status",
-					"host": [
-						"{{base_url}}"
-					],
-					"path": [
-						"api",
-						"v1",
-						"resorts",
-						"1",
-						"status"
-					]
-				},
-				"auth": {
-					"type": "bearer",
-					"bearer": [
-						{
-							"key": "token",
-							"value": "{{dispatcher_token}}",
-							"type": "string"
-						}
-					]
-				},
-				"body": {
-					"mode": "raw",
-					"raw": "{\n  \"slopes\": [{\"id\": 4, \"is_open\": {{slope_open}}, \"expected_version\": {{slope_version}}}]\n}"
-				}
-			}
-		},
-		{
-			"name": "update slope again (old version)",
-			"event": [
-				{
-					"listen": "test",
-					"script": {
-						"type": "text/javascript",
-						"exec": [
-							"pm.test('status 409', () => pm.response.to.have.status(409));"
-						]
-					}
-				}
-			],
-			"request": {
-				"method": "POST",
-				"header": [
-					{
-						"key": "Content-Type",
-						"value": "application/json"
-					}
-				],
-				"url": {
-					"raw": "{{base_url}}/api/v1/resorts/1/status",
-					"host": [
-						"{{base_url}}"
-					],
-					"path": [
-						"api",
-						"v1",
-						"resorts",
-						"1",
-						"status"
-					]
-				},
-				"auth": {
-					"type": "bearer",
-					"bearer": [
-						{
-							"key": "token",
-							"value": "{{dispatcher_token}}",
-							"type": "string"
-						}
-					]
-				},
-				"body": {
-					"mode": "raw",
-					"raw": "{\n  \"slopes\": [{\"id\": 4, \"is_open\": {{slope_open}}, \"expected_version\": {{slope_version}}}]\n}"
-				}
-			}
-		},
-		{
-			"name": "turnstile event",
-			"event": [
-				{
-					"listen": "test",
-					"script": {
-						"type": "text/javascript",
-						"exec": [
-							"pm.test('status 201', () => pm.response.to.have.status(201));"
-						]
-					}
-				},
-				{
-					"listen": "prerequest",
-					"script": {
-						"type": "text/javascript",
-						"exec": [
-							"pm.collectionVariables.set('event_id', 'postman-' + pm.variables.replaceIn('{{$guid}}'));"
-						]
-					}
-				}
-			],
-			"request": {
-				"method": "POST",
-				"header": [
-					{
-						"key": "Content-Type",
-						"value": "application/json"
-					}
-				],
-				"url": {
-					"raw": "{{base_url}}/api/v1/resorts/2/occupancy",
-					"host": [
-						"{{base_url}}"
-					],
-					"path": [
-						"api",
-						"v1",
-						"resorts",
-						"2",
-						"occupancy"
-					]
-				},
-				"auth": {
-					"type": "bearer",
-					"bearer": [
-						{
-							"key": "token",
-							"value": "{{dispatcher_token}}",
-							"type": "string"
-						}
-					]
-				},
-				"body": {
-					"mode": "raw",
-					"raw": "{\n  \"event_id\": \"{{event_id}}\",\n  \"turnstile_id\": \"POSTMAN-T1\",\n  \"direction\": \"in\",\n  \"count\": 3\n}"
-				}
-			}
-		},
-		{
-			"name": "same event again",
-			"event": [
-				{
-					"listen": "test",
-					"script": {
-						"type": "text/javascript",
-						"exec": [
-							"pm.test('status 200', () => pm.response.to.have.status(200));",
-							"pm.test('is duplicate', () => pm.expect(pm.response.json().duplicate).to.be.true);"
-						]
-					}
-				}
-			],
-			"request": {
-				"method": "POST",
-				"header": [
-					{
-						"key": "Content-Type",
-						"value": "application/json"
-					}
-				],
-				"url": {
-					"raw": "{{base_url}}/api/v1/resorts/2/occupancy",
-					"host": [
-						"{{base_url}}"
-					],
-					"path": [
-						"api",
-						"v1",
-						"resorts",
-						"2",
-						"occupancy"
-					]
-				},
-				"auth": {
-					"type": "bearer",
-					"bearer": [
-						{
-							"key": "token",
-							"value": "{{dispatcher_token}}",
-							"type": "string"
-						}
-					]
-				},
-				"body": {
-					"mode": "raw",
-					"raw": "{\n  \"event_id\": \"{{event_id}}\",\n  \"turnstile_id\": \"POSTMAN-T1\",\n  \"direction\": \"in\",\n  \"count\": 3\n}"
-				}
-			}
+			]
 		}
 	]
 }

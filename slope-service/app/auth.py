@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .config import get_settings
+from . import config
 from .db import get_db
 from .models import Role, User
 
@@ -44,8 +44,7 @@ class TokenVerifier:
 
 @lru_cache
 def get_token_verifier():
-    s = get_settings()
-    return TokenVerifier(s.jwks_url, s.keycloak_issuer)
+    return TokenVerifier(config.JWKS_URL, config.KEYCLOAK_ISSUER)
 
 
 def get_claims(creds: HTTPAuthorizationCredentials = Depends(bearer),

@@ -9,20 +9,16 @@
   "roles": {
     "realm": [
       {
-        "name": "skier",
-        "description": "Vizitator / Schior - vede statiuni, meteo, partii; isi gestioneaza favoritele"
+        "name": "skier"
       },
       {
-        "name": "dispatcher",
-        "description": "Admin statiune / Dispecer - actualizeaza partii, instalatii, meteo"
+        "name": "dispatcher"
       },
       {
-        "name": "admin",
-        "description": "Administrator platforma - vede toti utilizatorii"
+        "name": "admin"
       },
       {
-        "name": "sensor",
-        "description": "Rol tehnic pentru senzorii de turnicheti (client_credentials)"
+        "name": "sensor"
       }
     ]
   },
@@ -40,26 +36,16 @@
   "clients": [
     {
       "clientId": "dropin-app",
-      "name": "DropIn. aplicatie (frontend / Postman)",
       "enabled": true,
       "publicClient": true,
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": true,
       "redirectUris": [
-        "http://localhost/*",
-        "http://localhost:3000/*",
-        "https://oauth.pstmn.io/v1/callback"
-      ],
-      "webOrigins": [
-        "+"
-      ],
-      "attributes": {
-        "pkce.code.challenge.method": "S256"
-      }
+        "http://localhost/*"
+      ]
     },
     {
       "clientId": "turnstile-sensor",
-      "name": "Senzori turnicheti",
       "enabled": true,
       "publicClient": false,
       "clientAuthenticatorType": "client-secret",

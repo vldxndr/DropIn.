@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Ruleaza colectia Postman pe stack-ul pornit (necesita Postman CLI sau newman).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 COLLECTION=tests/postman/DropIn.postman_collection.json

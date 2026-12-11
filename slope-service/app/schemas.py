@@ -1,52 +1,45 @@
-"""Scheme Pydantic: validarea datelor de intrare si forma raspunsurilor REST."""
 from datetime import datetime
 from typing import List, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
 
 from .models import Difficulty, LiftStatus, LiftType, Role, TurnstileDirection
 
 
-class ORMModel(BaseModel):
+class SlopeOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
-
-
-# ---------- Statiuni / partii / instalatii ----------
-class SlopeOut(ORMModel):
     id: int
     name: str
     difficulty: Difficulty
     length_m: int
     is_open: bool
     version: int
-    updated_at: datetime
 
 
-class LiftOut(ORMModel):
+class LiftOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     id: int
     name: str
     type: LiftType
     capacity_per_hour: int
     status: LiftStatus
     version: int
-    updated_at: datetime
 
 
-class ResortSummary(ORMModel):
+class ResortSummary(BaseModel):
     id: int
     name: str
     location: str
-    altitude_min_m: int
-    altitude_max_m: int
     current_occupancy: int
     max_capacity: int
     open_slopes: int
     total_slopes: int
-    operational_lifts: int
+    running_lifts: int
     total_lifts: int
 
 
-class ResortDetail(ORMModel):
+class ResortDetail(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     id: int
     name: str
     location: str
@@ -58,36 +51,33 @@ class ResortDetail(ORMModel):
     lifts: List[LiftOut]
 
 
-# ---------- Actualizare stare (dispecer) ----------
-class SlopeStatusUpdate(BaseModel):
+class SlopeUpdate(BaseModel):
     id: int
     is_open: bool
-    # Versiunea pe care dispecerul a vazut-o ultima data (optimistic locking).
-    expected_version: int = Field(..., ge=1)
+    expected_version: int
 
 
-class LiftStatusUpdate(BaseModel):
+class LiftUpdate(BaseModel):
     id: int
     status: LiftStatus
-    expected_version: int = Field(..., ge=1)
+    expected_version: int
 
 
 class StatusUpdateRequest(BaseModel):
-    slopes: List[SlopeStatusUpdate] = Field(default_factory=list)
-    lifts: List[LiftStatusUpdate] = Field(default_factory=list)
+    slopes: List[SlopeUpdate] = []
+    lifts: List[LiftUpdate] = []
 
 
-# ---------- Meteo ----------
 class WeatherIn(BaseModel):
-    temperature_c: float = Field(..., ge=-60, le=45)
-    snow_depth_cm: int = Field(..., ge=0, le=1500)
-    wind_kmh: float = Field(..., ge=0, le=300)
-    conditions: str = Field(..., min_length=2, max_length=64, examples=["ninsoare"])
+    temperature_c: float
+    snow_depth_cm: int
+    wind_kmh: float
+    conditions: str
 
 
-class WeatherOut(ORMModel):
+class WeatherOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     id: int
-    resort_id: int
     temperature_c: float
     snow_depth_cm: int
     wind_kmh: float
@@ -96,35 +86,22 @@ class WeatherOut(ORMModel):
     validated_by: Optional[int]
 
 
-class WeatherResponse(BaseModel):
-    resort_id: int
-    current: Optional[WeatherOut]
-    history: List[WeatherOut]
-
-
-# ---------- Afluenta (turnicheti) ----------
 class OccupancyIn(BaseModel):
-    event_id: str = Field(..., min_length=1, max_length=64, description="ID unic generat de senzor (idempotenta)")
-    turnstile_id: str = Field(..., min_length=1, max_length=64)
+    event_id: str
+    turnstile_id: str
     direction: TurnstileDirection
-    count: int = Field(1, ge=1, le=500)
+    count: int = 1
 
 
 class OccupancyOut(BaseModel):
-    resort_id: int
     event_id: str
     duplicate: bool
     current_occupancy: int
 
 
-# ---------- Utilizatori ----------
-class UserOut(ORMModel):
+class UserOut(BaseModel):
     id: int
-    keycloak_id: str
     username: str
     email: Optional[str]
-    full_name: Optional[str]
     role: Role
-    created_at: datetime
-    last_login_at: datetime
-    favorite_resort_ids: List[int] = Field(default_factory=list)
+    favorites: List[int]

@@ -1,4 +1,3 @@
-"""Entitatile aplicatiei, mapate pe tabele prin SQLAlchemy ORM."""
 import enum
 from datetime import datetime, timezone
 from typing import List, Optional
@@ -25,7 +24,7 @@ def utcnow() -> datetime:
 
 
 class Role(str, enum.Enum):
-    """Rolurile aplicatiei. Sursa de adevar este Keycloak (realm roles)."""
+    # roles come from keycloak, we only copy them
 
     SKIER = "skier"
     DISPATCHER = "dispatcher"
@@ -33,17 +32,17 @@ class Role(str, enum.Enum):
 
 
 class Difficulty(str, enum.Enum):
-    GREEN = "green"   # incepatori
-    BLUE = "blue"     # usor
-    RED = "red"       # mediu
-    BLACK = "black"   # dificil
+    GREEN = "green"   # beginners
+    BLUE = "blue"     # easy
+    RED = "red"       # medium
+    BLACK = "black"   # hard
 
 
 class LiftType(str, enum.Enum):
-    CHAIRLIFT = "chairlift"   # telescaun
-    GONDOLA = "gondola"       # telegondola
-    CABLE_CAR = "cable_car"   # telecabina
-    SKI_TOW = "ski_tow"       # teleschi
+    CHAIRLIFT = "chairlift"
+    GONDOLA = "gondola"
+    CABLE_CAR = "cable_car"
+    SKI_TOW = "ski_tow"
 
 
 class LiftStatus(str, enum.Enum):
@@ -57,7 +56,7 @@ class TurnstileDirection(str, enum.Enum):
     OUT = "out"
 
 
-# Tabela de legatura many-to-many: utilizator <-> statiuni favorite
+# favorites table, users and resorts
 user_favorites = Table(
     "user_favorites",
     Base.metadata,
@@ -67,12 +66,12 @@ user_favorites = Table(
 
 
 class User(Base):
-    """Profilul local al utilizatorului, creat AUTOMAT din token-ul Keycloak."""
+    # local profile, created from the keycloak token
 
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    keycloak_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)  # claim "sub"
+    keycloak_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)  # the sub claim from the token
     username: Mapped[str] = mapped_column(String(255))
     email: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     full_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
@@ -91,7 +90,7 @@ class Resort(Base):
     location: Mapped[str] = mapped_column(String(255))
     altitude_min_m: Mapped[int] = mapped_column(Integer)
     altitude_max_m: Mapped[int] = mapped_column(Integer)
-    # Contor agregat, actualizat ATOMIC de evenimentele de la turnicheti.
+    # updated atomically by turnstile events
     current_occupancy: Mapped[int] = mapped_column(Integer, default=0)
     max_capacity: Mapped[int] = mapped_column(Integer, default=5000)
 
@@ -109,9 +108,7 @@ class Slope(Base):
     length_m: Mapped[int] = mapped_column(Integer)
     is_open: Mapped[bool] = mapped_column(Boolean, default=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
-    # Optimistic locking: SQLAlchemy adauga "WHERE version = :old" la fiecare UPDATE
-    # si incrementeaza automat versiunea. Doi dispeceri care modifica simultan
-    # aceeasi partie => al doilea primeste conflict (409), nu suprascrie orbeste.
+    # optimistic locking, every update checks and bumps this so the slower dispatcher gets 409
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
 
     resort: Mapped["Resort"] = relationship(back_populates="slopes")
@@ -152,12 +149,7 @@ class WeatherReading(Base):
 
 
 class OccupancyEvent(Base):
-    """Un eveniment de la un turnichet. event_id este UNIC => idempotenta.
-
-    Senzorii pot retrimite acelasi eveniment (timeout, retry), iar cererile pot
-    ajunge pe replici diferite ale serviciului. Constrangerea UNIQUE din DB
-    garanteaza ca un eveniment este numarat o singura data, indiferent de replica.
-    """
+    # unique event_id so a retried event is only counted once
 
     __tablename__ = "occupancy_events"
     __table_args__ = (UniqueConstraint("event_id", name="uq_occupancy_event_id"),)

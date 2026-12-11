@@ -1,4 +1,3 @@
-"""Punctul de intrare al Slope & Lift Service (FastAPI)."""
 import logging
 import socket
 from contextlib import asynccontextmanager
@@ -14,7 +13,7 @@ from .seed import seed_demo_data
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [%(name)s] %(message)s")
 
-INSTANCE = socket.gethostname()  # in Swarm = id-ul containerului => vedem ce replica a raspuns
+INSTANCE = socket.gethostname()  # container id, shows which replica answered
 API_PREFIX = "/api/v1"
 
 
@@ -30,7 +29,7 @@ def create_app(run_lifespan: bool = True) -> FastAPI:
     app = FastAPI(
         title="DropIn. - Slope & Lift Service",
         version="0.2.0",
-        description="Monitorizarea starii partiilor de schi: statiuni, partii, instalatii, meteo, afluenta.",
+        description="Is the slope open? Is the lift running? How much snow? How crowded? This API knows.",
         docs_url="/api/docs",
         openapi_url="/api/openapi.json",
         lifespan=lifespan if run_lifespan else None,

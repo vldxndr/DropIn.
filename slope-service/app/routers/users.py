@@ -1,7 +1,6 @@
-"""Modulul de profil utilizator (management-ul rolurilor)."""
 from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import delete, insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -14,43 +13,37 @@ from ..schemas import UserOut
 router = APIRouter(prefix="/users", tags=["users"])
 
 
-def _to_out(user: User) -> UserOut:
-    out = UserOut.model_validate(user)
-    out.favorite_resort_ids = sorted(r.id for r in user.favorites)
-    return out
+def to_out(user):
+    return UserOut(id=user.id, username=user.username, email=user.email, role=user.role,
+                   favorites=sorted(r.id for r in user.favorites))
 
 
-@router.get("/me", response_model=UserOut, summary="Profilul meu (creat automat la primul request)")
+@router.get("/me", response_model=UserOut)
 def me(user: User = Depends(get_current_user)):
-    return _to_out(user)
+    return to_out(user)
 
 
-@router.put(
-    "/me/favorites/{resort_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Adauga statiune la favorite (idempotent)",
-)
+@router.put("/me/favorites/{resort_id}", status_code=204)
 def add_favorite(resort_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     if db.get(Resort, resort_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Statiunea {resort_id} nu exista")
+        raise HTTPException(404, "resort not found")
     try:
         db.execute(insert(user_favorites).values(user_id=user.id, resort_id=resort_id))
         db.commit()
     except IntegrityError:
-        # Deja la favorite (sau doua PUT-uri simultane) - PUT este idempotent, deci OK.
+        # already in favorites
         db.rollback()
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    return Response(status_code=204)
 
 
-@router.delete("/me/favorites/{resort_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Sterge de la favorite")
+@router.delete("/me/favorites/{resort_id}", status_code=204)
 def remove_favorite(resort_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    db.execute(
-        delete(user_favorites).where(user_favorites.c.user_id == user.id, user_favorites.c.resort_id == resort_id)
-    )
+    db.execute(delete(user_favorites).where(user_favorites.c.user_id == user.id,
+                                            user_favorites.c.resort_id == resort_id))
     db.commit()
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    return Response(status_code=204)
 
 
-@router.get("", response_model=List[UserOut], summary="Lista utilizatorilor (Admin)")
-def list_users(db: Session = Depends(get_db), _: User = Depends(require_roles(Role.ADMIN))):
-    return [_to_out(u) for u in db.scalars(select(User).order_by(User.id)).all()]
+@router.get("", response_model=List[UserOut])
+def list_users(db: Session = Depends(get_db), _=Depends(require_roles(Role.ADMIN))):
+    return [to_out(u) for u in db.scalars(select(User).order_by(User.id))]

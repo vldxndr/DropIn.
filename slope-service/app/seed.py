@@ -1,4 +1,3 @@
-"""Date demonstrative (regula 4: aplicatia trebuie sa mearga out-of-the-box)."""
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -8,7 +7,7 @@ from .models import Lift, LiftStatus, LiftType, Resort, Slope, WeatherReading
 DEMO_RESORTS = [
     {
         "name": "Sinaia",
-        "location": "Prahova, Muntii Bucegi",
+        "location": "Prahova, Bucegi Mountains",
         "altitude_min_m": 1050,
         "altitude_max_m": 2000,
         "max_capacity": 6000,
@@ -17,11 +16,11 @@ DEMO_RESORTS = [
         "lifts": [("Telegondola Sinaia - Cota 1400", LiftType.GONDOLA, 1200, LiftStatus.OPERATIONAL),
                   ("Telescaun Valea Dorului", LiftType.CHAIRLIFT, 1800, LiftStatus.OPERATIONAL),
                   ("Teleschi Kalinderu", LiftType.SKI_TOW, 900, LiftStatus.MAINTENANCE)],
-        "weather": (-6.5, 85, 22.0, "ninsoare usoara"),
+        "weather": (-6.5, 85, 22.0, "light snow"),
     },
     {
         "name": "Poiana Brasov",
-        "location": "Brasov, Masivul Postavarul",
+        "location": "Brasov, Postavarul Massif",
         "altitude_min_m": 1020,
         "altitude_max_m": 1775,
         "max_capacity": 8000,
@@ -30,11 +29,11 @@ DEMO_RESORTS = [
         "lifts": [("Telecabina Kanzel", LiftType.CABLE_CAR, 1000, LiftStatus.OPERATIONAL),
                   ("Telegondola Capra Neagra", LiftType.GONDOLA, 2000, LiftStatus.OPERATIONAL),
                   ("Telescaun Ruia", LiftType.CHAIRLIFT, 1500, LiftStatus.STOPPED)],
-        "weather": (-3.0, 60, 10.0, "senin"),
+        "weather": (-3.0, 60, 10.0, "clear"),
     },
     {
         "name": "Straja",
-        "location": "Hunedoara, Muntii Valcan",
+        "location": "Hunedoara, Valcan Mountains",
         "altitude_min_m": 1400,
         "altitude_max_m": 1868,
         "max_capacity": 3500,
@@ -42,7 +41,7 @@ DEMO_RESORTS = [
                    ("Canal", D.BLACK, 900, False)],
         "lifts": [("Telescaun Straja", LiftType.CHAIRLIFT, 1600, LiftStatus.OPERATIONAL),
                   ("Teleschi Mutu", LiftType.SKI_TOW, 700, LiftStatus.STOPPED)],
-        "weather": (-9.0, 110, 35.0, "viscol"),
+        "weather": (-9.0, 110, 35.0, "blizzard"),
     },
     {
         "name": "Transalpina Ski Resort",
@@ -52,13 +51,13 @@ DEMO_RESORTS = [
         "max_capacity": 4000,
         "slopes": [("Partia 1", D.RED, 2000, True), ("Partia 2", D.BLUE, 1700, True)],
         "lifts": [("Telegondola Transalpina", LiftType.GONDOLA, 1600, LiftStatus.OPERATIONAL)],
-        "weather": (-4.5, 70, 15.0, "innorat"),
+        "weather": (-4.5, 70, 15.0, "cloudy"),
     },
 ]
 
 
 def seed_demo_data(conn) -> None:
-    """Insereaza datele demo doar daca tabela resorts e goala (idempotent)."""
+    # only seeds an empty table, so running it twice is fine
     with Session(bind=conn) as db:
         if db.scalar(select(func.count(Resort.id))):
             return

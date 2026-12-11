@@ -1,4 +1,3 @@
-"""Conexiunea la baza de date prin SQLAlchemy (ORM)."""
 import logging
 import time
 
@@ -10,7 +9,7 @@ from .config import get_settings
 
 log = logging.getLogger(__name__)
 
-# Id arbitrar pentru advisory lock-ul Postgres folosit la initializarea schemei.
+# any number works, all replicas just need the same one
 SCHEMA_INIT_LOCK_ID = 424242
 
 
@@ -23,7 +22,7 @@ def make_engine(url: str) -> Engine:
         from sqlalchemy.pool import StaticPool
 
         return create_engine(url, connect_args={"check_same_thread": False}, poolclass=StaticPool)
-    # pool_pre_ping: detecteaza conexiunile moarte (ex. dupa restart-ul DB-ului in Swarm)
+    # pool_pre_ping drops dead connections after a db restart
     return create_engine(url, pool_pre_ping=True, pool_size=5, max_overflow=10)
 
 
@@ -32,7 +31,7 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False
 
 
 def get_db():
-    """Dependency FastAPI: o sesiune per request, inchisa la final."""
+    # one db session per request, closed at the end
     db = SessionLocal()
     try:
         yield db
@@ -41,26 +40,20 @@ def get_db():
 
 
 def wait_for_db(max_attempts: int = 30, delay: float = 2.0) -> None:
-    """In Swarm nu exista depends_on cu conditii, asa ca asteptam activ DB-ul."""
+    # swarm can't wait for a healthy db, so we keep trying
     for attempt in range(1, max_attempts + 1):
         try:
             with engine.connect() as conn:
                 conn.execute(text("SELECT 1"))
             return
         except Exception as exc:  # noqa: BLE001
-            log.warning("DB indisponibil (incercarea %d/%d): %s", attempt, max_attempts, exc)
+            log.warning("DB not up yet (try %d/%d): %s", attempt, max_attempts, exc)
             time.sleep(delay)
-    raise RuntimeError("Nu m-am putut conecta la baza de date")
+    raise RuntimeError("Gave up waiting for the database")
 
 
 def init_schema(seed_fn=None) -> None:
-    """Creeaza tabelele + datele demo O SINGURA DATA, chiar daca pornesc 3 replici simultan.
-
-    Fiecare replica incearca la pornire sa creeze schema. Fara sincronizare,
-    doua replici ar putea rula CREATE TABLE / INSERT seed in paralel -> erori
-    sau date duplicate. Folosim un advisory lock Postgres: doar o replica
-    intra in sectiunea critica, celelalte asteapta, apoi vad ca totul exista.
-    """
+    # advisory lock so only one replica creates the tables and seed data
     is_postgres = engine.dialect.name == "postgresql"
     with engine.begin() as conn:
         if is_postgres:
@@ -68,4 +61,4 @@ def init_schema(seed_fn=None) -> None:
         Base.metadata.create_all(bind=conn)
         if seed_fn is not None:
             seed_fn(conn)
-    # lock-ul "xact" se elibereaza automat la commit-ul tranzactiei
+    # the lock is released on commit
